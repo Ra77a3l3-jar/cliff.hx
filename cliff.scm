@@ -25,17 +25,22 @@
   (cons (text.rope-byte->line text (tsnode-start-byte node))
         (text.rope-byte->line text (tsnode-end-byte node))))
 
-;; walk up from the cursor until we hit a node that spans more than one line
+;; find the node which has the cursor on the openenign or closing bracket
 (define (cliff-foldable-node)
   (define tree (document->tree (cliff-doc-id)))
   (and tree
        (let* ([text (editor->text (cliff-doc-id))]
+              [cursor-line (text.rope-char->line text (cliff-cursor-char))]
               [byte (text.rope-char->byte text (cliff-cursor-char))])
          (let loop ([node (tsnode-named-descendant-byte-range (tstree->root tree) byte byte)])
-           (cond
-             [(not node) #f]
-             [(let ([span (cliff-node-line-span node text)]) (> (cdr span) (car span))) node]
-             [else (loop (tsnode-parent node))])))))
+           (if (not node)
+               #f
+               (let ([span (cliff-node-line-span node text)])
+                 (if (and (> (cdr span) (car span))
+                          (or (= cursor-line (car span)) ; cursor on opening line
+                              (= cursor-line (cdr span)))) ; cursor on closing line
+                     node
+                     (loop (tsnode-parent node)))))))))
 
 ;; starting char of a fold which starts at line
 (define (cliff-fold-start-on-line text line)
